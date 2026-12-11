@@ -1,15 +1,13 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="robots" content="noindex">
   <link rel="icon" href="/assets/img/doge.jpg">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/menu.css">
-  <script rel="preload" src="https://jsdelivr.net"></script>
-  <script src="/assets/js/particles.js"></script>
-  <script src="/assets/js/functions.js"></script>
-  <script src="/assets/js/anym.js"></script>
+  <script src="https://jsdelivr.net"></script>
   <title>クラスチャット（24時間リセット）</title>
   <style>
     body, html {
@@ -17,6 +15,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
+      background-color: #111;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
@@ -35,7 +34,7 @@
       margin: 10px auto;
       display: flex;
       flex-direction: column;
-      background: rgba(20, 22, 30, 0.82);
+      background: rgba(20, 22, 30, 0.85);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.15);
@@ -141,11 +140,11 @@
   <div id="particles-js"></div>
   
   <nav id="mytopnav">
-    <button class="button-6" anim="ripple" onclick="location.href='/'">← ホームへ戻る</button>
+    <button class="button-6" onclick="window.location.href='/'">← ホームへ戻る</button>
     <a href="/" class="title"><img src="/assets/img/doge.jpg" style="width:22px;height:22px;"> クラスチャット </a>
   </nav>
 
-  <div class="chat-wrapper themesExcluded">
+  <div class="chat-wrapper">
     <div class="chat-header">
       <h3>秘密のチャットルーム</h3>
       <span>※履歴は24時間で自動消去されます</span>
@@ -162,7 +161,6 @@
     </div>
   </div>
 
-  <script src="/assets/js/themes.js"></script>
   <script>
     const chatBox = document.getElementById('chatbox');
     const nameInput = document.getElementById('username');
