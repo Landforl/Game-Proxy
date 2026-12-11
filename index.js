@@ -17,7 +17,7 @@ app.use(
 
 app.use(express.static(path.join(__dirname, "static")));
 
-// --- 新增：全班聊天室后端接口 (连接 Upstash Redis) ---
+// --- 全班聊天室后端接口 (连接 Upstash Redis) ---
 app.get('/api/chat', async (req, res) => {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -43,8 +43,28 @@ app.post('/api/chat', async (req, res) => {
   const { name, text } = req.body;
   if (!name || !text) return res.status(400).json({ error: "不能为空" });
 
-  const safeName = String(name).trim().slice(0, 15);
-  const safeText = String(text).trim().slice(0, 200);
+  const rawName = String(name).trim();
+  const rawText = String(text).trim();
+
+  // 1. 管理员清屏暗号（把下面的 "/clear 8888" 改成你自己的密码）
+  if (rawText === "/clear 8888") {
+    try {
+      await fetch(`${url}/del/class_group_chat`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return res.status(200).json({ success: true });
+    } catch (e) {
+      return res.status(500).json({ error: "清屏失败" });
+    }
+  }
+
+  // 2. 防冒充保护：如果有人把名字写成管理员或老师，自动改成 "偽物"
+  const bannedNames = ["admin", "管理员", "管理者", "先生", "教師", "owner"];
+  const isFakeAdmin = bannedNames.some(word => rawName.toLowerCase().includes(word));
+  const safeName = isFakeAdmin ? "偽物(草)" : rawName.slice(0, 15);
+
+  const safeText = rawText.slice(0, 200);
   const time = new Date().toLocaleTimeString("ja-JP", {
     timeZone: "Asia/Tokyo",
     hour: "2-digit",
@@ -72,7 +92,7 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
-// --- 新增：聊天室网页路由 ---
+// --- 聊天室网页路由 ---
 app.get('/chat', (req, res) => {
   res.sendFile(path.join(process.cwd(), './static/chat.html'));
 });
