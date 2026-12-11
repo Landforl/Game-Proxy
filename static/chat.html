@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <title> クラスチャット </title>
+  <title>クラスチャット</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/assets/img/doge.png?v=2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
     * { box-sizing: border-box; }
     body, html {
@@ -26,14 +30,18 @@
       justify-content: space-between;
       align-items: center;
     }
-    .back-btn {
+    .nav-btn {
       background: #2d303e;
       color: #fff;
       border: none;
-      padding: 8px 14px;
+      padding: 8px 12px;
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 13px;
       cursor: pointer;
+    }
+    .nav-btn.active {
+      background: #07c160;
+      color: #fff;
     }
     .room-title { font-weight: bold; font-size: 16px; }
     .room-tip { font-size: 11px; color: #888; }
@@ -115,12 +123,12 @@
 <body>
 
   <div class="top-bar">
-    <button class="back-btn" onclick="location.href='/'">← 戻る</button>
+    <button class="nav-btn" onclick="location.href='/'">← 戻る</button>
     <div style="text-align:center;">
       <div class="room-title">秘密のチャットルーム</div>
       <div class="room-tip">※24時間で自動消去</div>
     </div>
-    <div style="width: 60px;"></div>
+    <button class="nav-btn" id="soundBtn" onclick="toggleSound()">🔕 音OFF</button>
   </div>
 
   <div class="chat-box" id="chatbox">
@@ -137,14 +145,83 @@
     const chatBox = document.getElementById('chatbox');
     const nameInput = document.getElementById('username');
     const msgInput = document.getElementById('msginput');
+    const soundBtn = document.getElementById('soundBtn');
 
     nameInput.value = localStorage.getItem('chat_nickname') || '';
+
+    // 声音提醒开关
+    let soundEnabled = false;
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      soundBtn.innerText = soundEnabled ? '🔔 音ON' : '🔕 音OFF';
+      soundBtn.classList.toggle('active', soundEnabled);
+      if (soundEnabled) playBeep();
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } catch (e) {}
+    }
+
+    // 标签页标题闪烁 + iPad 桌面图标红点角标
+    const defaultTitle = "クラスチャット";
+    let unreadCount = 0;
+    let blinkTimer = null;
+
+    function updateBadge(count) {
+      if ('setAppBadge' in navigator) {
+        if (count > 0) {
+          navigator.setAppBadge(count).catch(() => {});
+        } else {
+          navigator.clearAppBadge().catch(() => {});
+        }
+      }
+    }
+
+    function startNotify() {
+      updateBadge(unreadCount);
+      if (blinkTimer) return;
+      let toggle = false;
+      blinkTimer = setInterval(() => {
+        document.title = toggle ? `(${unreadCount}) 新着メッセージ！` : defaultTitle;
+        toggle = !toggle;
+      }, 1000);
+    }
+
+    function clearNotify() {
+      if (blinkTimer) {
+        clearInterval(blinkTimer);
+        blinkTimer = null;
+      }
+      unreadCount = 0;
+      document.title = defaultTitle;
+      updateBadge(0);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        clearNotify();
+      }
+    });
 
     function escapeHtml(str) {
       return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     let lastHtml = '';
+    let isFirstLoad = true;
+    let lastLatestMsg = '';
 
     async function loadMessages() {
       try {
@@ -156,8 +233,24 @@
         if (messages.length === 0) {
           chatBox.innerHTML = '<div style="text-align:center; color:#888; font-size:13px; margin-top:20px;">まだメッセージがありません</div>';
           lastHtml = '';
+          isFirstLoad = false;
           return;
         }
+
+        const latest = messages[messages.length - 1];
+        const latestSignature = latest.name + ':' + latest.text + ':' + latest.time;
+
+        if (!isFirstLoad && latestSignature !== lastLatestMsg) {
+          if (!myName || latest.name !== myName) {
+            if (soundEnabled) playBeep();
+            if (document.hidden) {
+              unreadCount++;
+              startNotify();
+            }
+          }
+        }
+        lastLatestMsg = latestSignature;
+        isFirstLoad = false;
 
         const newHtml = messages.map(m => {
           const isMe = myName && m.name === myName;
@@ -203,7 +296,7 @@
     msgInput.addEventListener('keypress', e => { if (e.key === 'Enter') sendMessage(); });
 
     loadMessages();
-    setInterval(loadMessages, 3000);
+    setInterval(loadMessages, 4000);
   </script>
 </body>
 </html>
